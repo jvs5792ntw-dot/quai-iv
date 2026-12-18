@@ -1,0 +1,74 @@
+name: Quai IV · IPA iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['Launcher/**', 'Assets/**', 'tools/**', 'Tests/**', '.github/workflows/quai.yml']
+permissions:
+  contents: read
+concurrency:
+  group: quai-iv-native
+  cancel-in-progress: false
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - name: Source BCD 0.1.1014
+        uses: actions/checkout@v4
+        with:
+          repository: thebcd69/bcd-games
+          ref: aacc5d9f0db168c7fd6a2c311c9ba3230dac2d2f
+          submodules: recursive
+          persist-credentials: false
+      - name: Source du lanceur
+        uses: actions/checkout@v4
+        with:
+          path: quai-custom
+          persist-credentials: false
+      - name: Sélectionner Xcode et vérifier le lanceur
+        shell: bash
+        run: |
+          set -euo pipefail
+          newest=$(python3 -c 'import glob,re; ps=glob.glob("/Applications/Xcode_*.app"); print(max(ps,key=lambda p:tuple(map(int,re.findall(r"[0-9]+",p)))) if ps else "/Applications/Xcode.app")')
+          sudo xcode-select --switch "$newest/Contents/Developer"
+          xcodebuild -version
+          xcrun swiftc -frontend -parse quai-custom/Launcher/*.swift
+          xcrun swiftc quai-custom/Launcher/QuaiIVFiles.swift quai-custom/Tests/main.swift -o "$RUNNER_TEMP/quai-test"
+          "$RUNNER_TEMP/quai-test"
+          command -v ninja || brew install ninja
+          python3 quai-custom/tools/ci.py .
+      - name: Préparer les ressources Windows vérifiées
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error https://github.com/thebcd69/bcd-games/releases/download/v0.1.1014/BCD.ipa -o "$RUNNER_TEMP/BCD.ipa"
+          python3 quai-custom/tools/package.py stage "$RUNNER_TEMP/BCD.ipa" app/Madeira
+          rm "$RUNNER_TEMP/BCD.ipa"
+      - name: Compiler Wine, FEX et DXMT
+        uses: ./.quai-native
+      - name: Compiler le lanceur et créer l’IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 quai-custom/tools/apply.py .
+          xcodebuild -project app/Madeira.xcodeproj -scheme Madeira -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QuaiIV.xcarchive" CODE_SIGNING_ALLOWED=NO archive > "$RUNNER_TEMP/quai-xcode.log" 2>&1 || { grep -E 'error:|Undefined symbols|^ld:|duplicate symbol' "$RUNNER_TEMP/quai-xcode.log" | head -80; exit 1; }
+          python3 quai-custom/tools/package.py pack "$RUNNER_TEMP/QuaiIV.xcarchive/Products/Applications/Madeira.app" out/Quai-IV.ipa
+      - name: Télécharger l’IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Quai-IV-iPhone
+          path: out/Quai-IV.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - name: Journal Xcode en cas d’échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Journal-Quai-IV
+          path: |
+            ${{ runner.temp }}/quai-xcode.log
+            *.log
+          retention-days: 3
+          if-no-files-found: ignore
