@@ -38,15 +38,6 @@ def stage(ipa, app):
             if mode: dest.chmod(mode)
 
 
-def optional(path):
-    # Keep the GL/Vulkan paths used by 32-bit WineD3D and the shared shader converter.
-    # Only remove named standalone engines and upstream test programs after the Xcode archive.
-    if path.parts[:1] == ('compat',) and len(path.parts) > 1 and path.parts[1] in {'love', 'lua-c-comments'}: return True
-    if path.parts[:1] == ('d3d12',) and path.name.startswith('canary') and path.suffix == '.dxil': return True
-    if not path.parts or path.parts[0] not in {'arm64ec-windows', 'i386-windows', 'aarch64-windows'}: return False
-    return path.name.lower() in {'madeira_d3d12.dll', 'd3d8to9.dll', 'cnc-ddraw.dll', 'd3d12-m2-x64.exe', 'd3d12-vfetch-x64.exe', 'd3d12-cube-x64.exe'}
-
-
 def pack(app, output):
     with (app / 'Info.plist').open('rb') as f: info = plistlib.load(f)
     if info.get('CFBundleDisplayName') != 'Quai IV' or info.get('CFBundleIdentifier') != 'app.quaiiv.player': raise ValueError('Expected the rebuilt Quai IV app')
@@ -58,7 +49,7 @@ def pack(app, output):
         with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED, compresslevel=5, allowZip64=True) as out:
             for file in sorted(app.rglob('*')):
                 rel = file.relative_to(app)
-                if optional(rel) or rel.parts[0] == '_CodeSignature' or file.name == 'embedded.mobileprovision': continue
+                if rel.parts[0] == '_CodeSignature' or file.name == 'embedded.mobileprovision': continue
                 if any(p.lower() == 'game' for p in rel.parts) or file.name.lower() in {'gtaiv.exe','playgtaiv.exe','launchgtaiv.exe'}: raise ValueError('Unexpected game content '+str(rel))
                 arc = 'Payload/Madeira.app/' + rel.as_posix()
                 if file.is_symlink():

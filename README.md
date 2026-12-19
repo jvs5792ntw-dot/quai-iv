@@ -11,7 +11,7 @@ Lanceur iPhone dédié à Grand Theft Auto IV, dérivé de BCD 0.1.1014. Le jeu 
 
 ## Construction et provenance
 
-La compilation utilise la source publique correspondant exactement au ZIP fourni, au commit `aacc5d9f0db168c7fd6a2c311c9ba3230dac2d2f`. Le workflow vérifie aussi l’empreinte du paquet BCD fourni avant de reprendre ses ressources Windows. Xcode recompile l’exécutable iOS et incorpore l’interface dans l’application principale. Les auxiliaires pour le JIT et la mémoire, le rendu Direct3D 9, Wine, FEX et les mentions de licence sont conservés. Les modules de compatibilité LÖVE, Madeira D3D12 pour Windows, les options Direct3D 8/DirectDraw dédiées et les tests graphiques D3D12 sélectionnés sont exclus de l’IPA.
+La compilation utilise la source publique correspondant exactement au ZIP fourni, au commit `aacc5d9f0db168c7fd6a2c311c9ba3230dac2d2f`. Le workflow vérifie aussi l’empreinte du paquet BCD fourni avant de reprendre ses ressources Windows. Xcode recompile l’exécutable iOS et incorpore l’interface dans l’application principale. Les auxiliaires pour le JIT et la mémoire, le rendu Direct3D 9, Wine, FEX et les mentions de licence sont conservés. Tous les composants présents dans l’application compilée sont inclus dans l’IPA.
 
 `Launcher/` contient les nouveaux écrans et l’import. `tools/apply.py` raccorde le lanceur à la fonction de lancement du projet amont. `Tests/` vérifie la détection du jeu sur macOS. Le workflow utilise un runner macOS standard du compte GitHub. Il crée un artefact privé dans ce dépôt.
 

@@ -90,6 +90,7 @@ import UIKit
     @State private var picker = false
     @State private var hovering = false
     @State private var showComponents = false
+    @State private var sidebar = true
     @AppStorage("quai.height") private var height = 720
     @AppStorage("quai.fps") private var fps = 30
     @AppStorage("quai.touch") private var touch = true
@@ -97,34 +98,36 @@ import UIKit
     private let amber = Color(red: 0.98, green: 0.73, blue: 0.38)
     private let ink = Color(red: 0.055, green: 0.078, blue: 0.092)
     private let sizes = [540: 960, 720: 1280, 1080: 1920]
-    private enum Section: String, CaseIterable { case game = "Jeu", files = "Fichiers", settings = "Réglages" }
-    private let profiles: [(String, Int, Int, String)] = [
-        ("Économie", 540, 24, "leaf"), ("Équilibré", 720, 30, "circle.lefthalf.filled"), ("Fluidité", 720, 60, "speedometer")
+    private enum Section: String, CaseIterable { case game = "JEU", files = "DONNÉES", settings = "RÉGLAGES" }
+    private struct Profile: Identifiable {
+        let id: Int
+        let title: String
+        let note: String
+        let height: Int
+        let fps: Int
+        let colors: [Color]
+    }
+    private let profiles: [Profile] = [
+        Profile(id: 0, title: "Économie", note: "chauffe peu", height: 540, fps: 24,
+                colors: [Color(red: 0.74, green: 0.62, blue: 0.40), Color(red: 0.36, green: 0.27, blue: 0.16)]),
+        Profile(id: 1, title: "Équilibré", note: "le bon compromis", height: 720, fps: 30,
+                colors: [Color(red: 0.55, green: 0.60, blue: 0.64), Color(red: 0.14, green: 0.18, blue: 0.22)]),
+        Profile(id: 2, title: "Performance", note: "fluidité maximale", height: 720, fps: 60,
+                colors: [Color(red: 0.80, green: 0.45, blue: 0.30), Color(red: 0.30, green: 0.12, blue: 0.10)])
     ]
 
     var body: some View {
         GeometryReader { geo in
             let wide = geo.size.width > geo.size.height && geo.size.width > 580
             ZStack {
-                ink.ignoresSafeArea()
-                Image("QuaiWaterfront").resizable().scaledToFill().frame(width: geo.size.width, height: geo.size.height).clipped().opacity(0.84).ignoresSafeArea().accessibilityHidden(true)
-                LinearGradient(colors: [.black.opacity(0.40), ink.opacity(tab == .game ? 0.72 : 0.94), ink], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-                VStack(alignment: .leading, spacing: 0) {
-                    topBar
-                    ScrollView {
-                        Group {
-                            switch tab {
-                            case .game:
-                                if wide {
-                                    HStack(alignment: .bottom, spacing: 24) { hero.frame(maxWidth: .infinity, alignment: .leading); profileCards.frame(maxWidth: .infinity, alignment: .leading) }
-                                } else { VStack(alignment: .leading, spacing: 30) { hero; profileCards } }
-                            case .files: storage
-                            case .settings: settings
-                            }
-                        }.frame(maxWidth: 960, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, wide ? 14 : 30)
-                    }.scrollIndicators(.hidden)
-                }.padding(.horizontal, wide ? 20 : 16)
+                backdrop(geo.size)
+                HStack(spacing: 0) {
+                    if wide && sidebar { sidebarBar }
+                    VStack(alignment: .leading, spacing: 0) {
+                        topBar(wide: wide)
+                        content(wide: wide)
+                    }.padding(.horizontal, wide ? 20 : 16)
+                }
                 if hovering {
                     RoundedRectangle(cornerRadius: 18).strokeBorder(amber, style: StrokeStyle(lineWidth: 3, dash: [8, 5])).padding(6).allowsHitTesting(false)
                 }
@@ -149,19 +152,70 @@ import UIKit
         } message: { Text(files.message ?? library.error ?? "") }
     }
 
-    private var topBar: some View {
+    private func backdrop(_ size: CGSize) -> some View {
+        ZStack {
+            ink.ignoresSafeArea()
+            Image("QuaiWaterfront").resizable().scaledToFill().frame(width: size.width, height: size.height).clipped().opacity(0.84).ignoresSafeArea().accessibilityHidden(true)
+            LinearGradient(colors: [.black.opacity(0.40), ink.opacity(tab == .game ? 0.72 : 0.94), ink], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+        }
+    }
+
+    private var sidebarBar: some View {
+        VStack(spacing: 18) {
+            RoundedRectangle(cornerRadius: 9).fill(amber).frame(width: 34, height: 34)
+                .overlay(Text("Q").font(.system(size: 20, weight: .black, design: .rounded)).foregroundStyle(ink))
+                .accessibilityHidden(true)
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.10)).frame(width: 44, height: 44)
+                    .overlay(Text("IV").font(.system(size: 18, weight: .black, design: .serif)))
+                Capsule().fill(amber).frame(width: 3, height: 26).offset(x: -10)
+            }.accessibilityLabel("Grand Theft Auto IV")
+            Spacer()
+        }
+        .padding(.vertical, 14).frame(width: 64).frame(maxHeight: .infinity)
+        .background(Color.black.ignoresSafeArea())
+    }
+
+    private func topBar(wide: Bool) -> some View {
         HStack(alignment: .center, spacing: 0) {
+            if wide {
+                Button { withAnimation(.easeInOut(duration: 0.2)) { sidebar.toggle() } } label: {
+                    Image(systemName: "sidebar.left").font(.title3).frame(width: 44, height: 44)
+                }.buttonStyle(.plain).accessibilityLabel("Barre latérale")
+            }
             Text("QUAI IV").font(.system(.caption, design: .rounded, weight: .black)).tracking(2.0).foregroundStyle(amber)
             Spacer(minLength: 5)
             ForEach(Section.allCases, id: \.self) { t in
                 Button { tab = t } label: {
-                    Text(t.rawValue).font(.subheadline.weight(.semibold)).foregroundStyle(t == tab ? .white : .white.opacity(0.68))
-                        .padding(.horizontal, 9).frame(minHeight: 44)
+                    Text(t.rawValue).font(.subheadline.weight(.semibold)).tracking(1.4).foregroundStyle(t == tab ? Color.white : Color.white.opacity(0.62))
+                        .padding(.horizontal, 10).frame(minHeight: 44)
                         .overlay(alignment: .bottom) { if t == tab { Capsule().fill(amber).frame(height: 2).padding(.horizontal, 8) } }
                 }.buttonStyle(.plain).accessibilityAddTraits(t == tab ? .isSelected : [])
             }
-        }.overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.14)).frame(height: 0.5) }
+        }.overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.14)).frame(height: 0.5) }
     }
+
+    private func content(wide: Bool) -> some View {
+        ScrollView {
+            Group {
+                switch tab {
+                case .game:
+                    if wide {
+                        HStack(alignment: .center, spacing: 24) {
+                            hero.frame(width: 260, alignment: .leading)
+                            profileCards(wide: true)
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: 30) { hero; profileCards(wide: false) }
+                    }
+                case .files: storage
+                case .settings: settings
+                }
+            }.frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, wide ? 14 : 30)
+        }.scrollIndicators(.hidden)
+    }
+
     private var hero: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Grand Theft Auto").font(.system(size: 23, weight: .semibold)).shadow(radius: 5)
@@ -170,34 +224,56 @@ import UIKit
             else if library.startingJIT != nil { HStack { ProgressView(); Text("Préparation du moteur…") } }
             else {
                 Button { if files.install != nil { launch() } else { picker = true } } label: {
-                    Label(files.install == nil ? "Importer GAME" : "Jouer", systemImage: files.install == nil ? "folder.badge.plus" : "play.fill")
-                        .font(.headline).padding(.horizontal, 20).frame(minHeight: 46)
-                        .background(amber, in: RoundedRectangle(cornerRadius: 9)).foregroundStyle(ink)
+                    Label(files.install == nil ? "IMPORTER GAME" : "JOUER", systemImage: files.install == nil ? "folder.badge.plus" : "play.fill")
+                        .font(.system(size: 17, weight: .heavy)).tracking(2)
+                        .frame(minWidth: 210, minHeight: 48)
+                        .background(Color.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 8)).foregroundStyle(ink)
                 }.buttonStyle(.plain)
             }
             Text(files.install == nil ? "Glisse ici le dossier GAME ou choisis-le dans Fichiers." : "\(height)p  ·  \(fps) images/s visées")
-                .font(.footnote).foregroundStyle(.white.opacity(0.84)).fixedSize(horizontal: false, vertical: true)
+                .font(.footnote).foregroundStyle(Color.white.opacity(0.84)).fixedSize(horizontal: false, vertical: true)
         }
     }
-    private var profileCards: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Profils graphiques").font(.headline)
-            HStack(spacing: 6) {
-                ForEach(Array(profiles.indices), id: \.self) { i in
-                    let p = profiles[i], selected = height == p.1 && fps == p.2
-                    Button { height = p.1; fps = p.2 } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Image(systemName: selected ? "checkmark.circle.fill" : p.3).font(.subheadline.weight(.medium)).foregroundStyle(selected ? amber : .white.opacity(0.7))
-                            Text("\(p.2)").font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit()
-                            Text("IPS · \(p.1)p").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundStyle(.white.opacity(0.73))
-                            Text(p.0).font(.caption.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1)
-                        }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
-                        .background((selected ? amber.opacity(0.15) : .white.opacity(0.055)), in: RoundedRectangle(cornerRadius: 9))
-                        .overlay { RoundedRectangle(cornerRadius: 9).stroke(selected ? amber : .white.opacity(0.22), lineWidth: selected ? 1.5 : 0.6) }
-                    }.buttonStyle(.plain).accessibilityLabel("\(p.0), \(p.1)p, \(p.2) images par seconde").accessibilityAddTraits(selected ? .isSelected : [])
+
+    private func profileCards(wide: Bool) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 12) {
+                ForEach(profiles) { p in profileCard(p) }
+            }.padding(.trailing, 12)
+        }.scrollIndicators(.hidden)
+    }
+
+    private func profileCard(_ p: Profile) -> some View {
+        let selected = height == p.height && fps == p.fps
+        return Button { height = p.height; fps = p.fps } label: {
+            VStack(spacing: 0) {
+                ZStack(alignment: .bottomLeading) {
+                    LinearGradient(colors: p.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .lastTextBaseline, spacing: 4) {
+                            Text("\(p.fps)").font(.system(size: 54, weight: .light).italic()).monospacedDigit()
+                            Text("FPS").font(.system(size: 14, weight: .semibold)).tracking(1)
+                        }
+                        Text("\(p.height)p").font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(Color.white.opacity(0.8))
+                    }.padding(12)
                 }
+                .frame(width: 170, height: 130)
+                .overlay(alignment: .topTrailing) {
+                    if p.id == 1 {
+                        Text("RECOMMANDÉ").font(.system(size: 9, weight: .heavy)).tracking(1)
+                            .padding(.horizontal, 7).padding(.vertical, 4)
+                            .background(Color.white).foregroundStyle(Color.black)
+                    }
+                }
+                Text("\(p.title) : \(p.note)").font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(width: 170, height: 34, alignment: .leading).padding(.leading, 20)
+                    .background(Color.black)
             }
-        }
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay { RoundedRectangle(cornerRadius: 6).stroke(selected ? Color.white : Color.clear, lineWidth: 3) }
+        }.buttonStyle(.plain)
+        .accessibilityLabel("\(p.title), \(p.height)p, \(p.fps) images par seconde")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var storage: some View {

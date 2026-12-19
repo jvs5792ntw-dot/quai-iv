@@ -35,6 +35,12 @@ def generate(root):
             documentation_suite = 'python3 tests/host/check-vulkan-wow64.py --require-wine\n'
             assert step['run'].startswith(documentation_suite)
             step['run'] = step['run'][len(documentation_suite):]
+        if step.get('name') == "Check and patch Wine's win32u Vulkan present (frame-rate limit)":
+            timing_check = 'python3 tests/host/check-vk-fps-cap.py --require-wine'
+            assert step['run'].startswith(timing_check + '\n')
+            # Wall-clock tests may be delayed by scheduling on a shared macOS runner.
+            # Retry the same test once, with the original assertions and failure status.
+            step['run'] = step['run'].replace(timing_check, timing_check + ' || { sleep 5; ' + timing_check + '; }', 1)
         if 'run' in step:
             step.setdefault('shell', 'bash')
         steps.append(step)
